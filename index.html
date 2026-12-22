@@ -177,8 +177,8 @@
       <div id="game-view" class="hidden space-y-4 animate-pop">
         <!-- Progress / Timer Bar -->
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-          <button type="button" id="quit-game-btn" class="text-xs px-3 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-80 cursor-pointer">
-            ← חזרה להגדרות
+          <button type="button" id="quit-game-btn" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">
+            ⏹️ הפסק משחק
           </button>
 
           <div class="flex items-center gap-4 text-sm font-medium">
@@ -425,11 +425,11 @@
         const active = config.selectedTables.has(i);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.textContent = `לוח ${i}`;
-        btn.className = `py-2 px-2 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer border ${
+        btn.textContent = active ? `✓ לוח ${i}` : `לוח ${i}`;
+        btn.className = `py-2 px-2 rounded-xl text-xs sm:text-sm transition cursor-pointer border ${
           active
-            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
-            : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]'
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-bold shadow-sm'
+            : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] opacity-80 hover:opacity-100 hover:bg-[var(--secondary)] font-medium'
         }`;
         btn.onclick = () => {
           if (config.selectedTables.has(i)) {
@@ -838,10 +838,14 @@
       return `אפשר לחשוב על זה כחיבור חוזר: לחבר ${b} לעצמו ${a} פעמים.`;
     }
 
+    let selectedGridCell = { r: 6, c: 7 };
+
     function inspectCell(a, b) {
+      selectedGridCell = { r: a, c: b };
       $('inspector-eq').textContent = `${a} × ${b} = ${a * b}`;
       $('inspector-tip').textContent = getFactTip(a, b);
       renderDots($('inspector-dots'), a, b);
+      renderMultGrid();
     }
 
     function renderMultGrid() {
@@ -858,16 +862,24 @@
             cell.className = 'h-9 rounded-lg bg-[var(--secondary)] font-bold text-xs flex items-center justify-center';
             cell.disabled = true;
           } else if (r === 0 || c === 0) {
+            const isHighlightedHeader = (r === 0 && c === selectedGridCell.c) || (c === 0 && r === selectedGridCell.r);
             cell.textContent = r === 0 ? c : r;
-            cell.className = 'h-9 rounded-lg bg-[var(--secondary)] text-[var(--foreground)] font-bold text-xs tabular-nums flex items-center justify-center';
+            cell.className = `h-9 rounded-lg font-bold text-xs tabular-nums flex items-center justify-center transition ${
+              isHighlightedHeader
+                ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
+                : 'bg-[var(--secondary)] text-[var(--foreground)]'
+            }`;
             cell.disabled = true;
           } else {
             cell.textContent = r * c;
+            const isSelected = r === selectedGridCell.r && c === selectedGridCell.c;
             const key = `${Math.min(r, c)}*${Math.max(r, c)}`;
             const rec = stats.facts[key];
             let style = '';
             let border = 'border-[var(--border)] bg-[var(--background)]';
-            if (rec) {
+            if (isSelected) {
+              border = 'border-2 border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-extrabold scale-105 shadow-sm';
+            } else if (rec) {
               if (rec.err > 0 && rec.err >= rec.ok) {
                 style = 'background: color-mix(in srgb, var(--error) 22%, transparent); border-color: var(--error);';
               } else if (rec.ok > 0) {
@@ -875,7 +887,7 @@
               }
             }
             cell.className = `h-9 rounded-lg border text-xs font-semibold tabular-nums hover:scale-105 transition cursor-pointer flex items-center justify-center ${border}`;
-            if (style) cell.setAttribute('style', style);
+            if (style && !isSelected) cell.setAttribute('style', style);
             cell.onclick = () => inspectCell(r, c);
           }
           grid.appendChild(cell);
