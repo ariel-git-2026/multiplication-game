@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>הרפתקת לוח הכפל</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    @keyframes bouncePop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop { animation: popIn 0.22s ease-out; }
+    .animate-shake { animation: shake 0.35s ease-in-out; }
+    .animate-bounce-pop { animation: bouncePop 0.3s ease-out; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @media (hover: hover) {
+      #choices-container:not(.no-hover) .choice-btn:hover {
+        border-color: var(--primary);
+        background-color: var(--secondary);
+      }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-lg shadow-sm" dir="ltr">
+          ×
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold leading-tight">הרפתקת לוח הכפל</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">למידה, תרגול ומשחק מהיר</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs">
+          <span>🔥</span>
+          <span class="text-[var(--muted-foreground)]">רצף:</span>
+          <strong id="global-streak" class="tabular-nums">0</strong>
+        </div>
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs">
+          <span>⭐</span>
+          <span class="text-[var(--muted-foreground)]">נקודות:</span>
+          <strong id="global-score" class="tabular-nums">0</strong>
+        </div>
+        <button id="sound-toggle" type="button" title="הפעל/כבה צלילים"
+          class="px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs hover:bg-[var(--secondary)] transition cursor-pointer">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Tabs -->
+    <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1">
+      <button data-tab="play" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]">
+        🎮 משחק ותרגול
+      </button>
+      <button data-tab="table" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition cursor-pointer bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)]">
+        📊 לוח הכפל החכם
+      </button>
+    </nav>
+
+    <!-- TAB 1: PLAY & PRACTICE -->
+    <section id="tab-play" class="space-y-4">
+
+      <!-- Setup Screen -->
+      <div id="setup-view" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 space-y-5 animate-pop">
+        <!-- Mode Selection -->
+        <div class="space-y-2">
+          <h2 class="text-sm font-semibold text-[var(--muted-foreground)]">1. בחרו מצב משחק</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button type="button" data-mode="practice" class="mode-btn text-right p-3.5 rounded-xl border-2 border-[var(--primary)] bg-[var(--secondary)] transition cursor-pointer">
+              <div class="font-bold text-sm flex items-center gap-1.5"><span>🎯</span> תרגול רגיל</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-1">10 שאלות ללא לחץ זמן, עם רמזים והסבר חזותי</div>
+            </button>
+            <button type="button" data-mode="timed" class="mode-btn text-right p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              <div class="font-bold text-sm flex items-center gap-1.5"><span>⏱️</span> מירוץ 60 שניות</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-1">כמה תרגילים תספיקו לפתור בדקה אחת?</div>
+            </button>
+            <button type="button" data-mode="mistakes" id="mistakes-mode-btn" class="mode-btn text-right p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              <div class="font-bold text-sm flex items-center gap-1.5"><span>🧠</span> חיזוק טעויות</div>
+              <div id="mistakes-count-label" class="text-xs text-[var(--muted-foreground)] mt-1">תרגול תרגילים שדורשים חיזוק</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Answer Style & Range -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="space-y-2">
+            <h2 class="text-sm font-semibold text-[var(--muted-foreground)]">2. אופן המענה</h2>
+            <div class="flex gap-2">
+              <button type="button" data-input="choice" class="input-btn flex-1 py-2.5 px-3 rounded-xl border-2 border-[var(--primary)] bg-[var(--secondary)] text-sm font-medium cursor-pointer">
+                אפשרויות בחירה (4)
+              </button>
+              <button type="button" data-input="type" class="input-btn flex-1 py-2.5 px-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-medium cursor-pointer">
+                הקלדת תשובה ⌨️
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <h2 class="text-sm font-semibold text-[var(--muted-foreground)]">3. טווח הלוח</h2>
+            <div class="flex gap-2">
+              <button type="button" data-max="10" class="max-btn flex-1 py-2.5 px-3 rounded-xl border-2 border-[var(--primary)] bg-[var(--secondary)] text-sm font-medium cursor-pointer">
+                עד 10 × 10
+              </button>
+              <button type="button" data-max="12" class="max-btn flex-1 py-2.5 px-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-medium cursor-pointer">
+                עד 12 × 12
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Table Multipliers Selection -->
+        <div id="tables-picker-section" class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-[var(--muted-foreground)]">4. אילו לוחות לתרגל?</h2>
+            <div class="flex gap-1.5 text-xs">
+              <button type="button" id="select-all-tables" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] hover:opacity-80 cursor-pointer">בחר הכל</button>
+              <button type="button" id="select-hard-tables" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] hover:opacity-80 cursor-pointer">המאתגרים (6–9)</button>
+              <button type="button" id="clear-tables" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] hover:opacity-80 cursor-pointer">נקה</button>
+            </div>
+          </div>
+          <div id="table-chips" class="grid grid-cols-5 sm:grid-cols-6 gap-2"></div>
+        </div>
+
+        <button type="button" id="start-game-btn"
+          class="w-full py-3.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-base shadow-sm hover:opacity-95 transition cursor-pointer">
+          התחל משחק 🚀
+        </button>
+      </div>
+
+      <!-- Active Game Screen -->
+      <div id="game-view" class="hidden space-y-4 animate-pop">
+        <!-- Progress / Timer Bar -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <button type="button" id="quit-game-btn" class="text-xs px-3 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-80 cursor-pointer">
+            ← חזרה להגדרות
+          </button>
+
+          <div class="flex items-center gap-4 text-sm font-medium">
+            <div id="progress-label" class="tabular-nums">שאלה 1 מתוך 10</div>
+            <div id="timer-badge" class="hidden px-2.5 py-1 rounded-lg bg-[var(--secondary)] font-bold tabular-nums">
+              ⏱️ <span id="timer-value">60</span>
+            </div>
+          </div>
+
+          <div class="text-xs text-[var(--muted-foreground)] tabular-nums">
+            נכונות: <strong id="round-correct" class="text-[var(--foreground)]">0</strong>
+          </div>
+        </div>
+
+        <!-- Question Card -->
+        <div id="question-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-8 text-center space-y-6">
+          <div class="space-y-2">
+            <div class="text-xs text-[var(--muted-foreground)]">כמה זה?</div>
+            <div id="question-text" dir="ltr" class="text-4xl sm:text-5xl font-extrabold tracking-tight tabular-nums">
+              7 × 8 = ?
+            </div>
+          </div>
+
+          <!-- Multiple Choice Container -->
+          <div id="choices-container" class="grid grid-cols-2 gap-3 max-w-md mx-auto"></div>
+
+          <!-- Typing Container -->
+          <form id="type-container" class="hidden max-w-xs mx-auto space-y-3">
+            <input id="type-input" type="number" inputmode="numeric" autocomplete="off" placeholder="הקלידו תשובה..."
+              class="w-full text-center text-2xl font-bold py-3 px-4 rounded-xl bg-[var(--background)] border-2 border-[var(--border)] focus:border-[var(--primary)] outline-none tabular-nums" dir="ltr" />
+            <button type="submit" class="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-base cursor-pointer">
+              בדוק תשובה ✓
+            </button>
+          </form>
+
+          <!-- Feedback & Hint Controls -->
+          <div class="flex flex-col items-center gap-3">
+            <div id="feedback-banner" class="hidden w-full max-w-md px-4 py-2.5 rounded-xl text-sm font-semibold"></div>
+
+            <button type="button" id="hint-btn" class="text-xs px-3.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              💡 הצג רמז חזותי
+            </button>
+
+            <!-- Visual Dot Array Hint -->
+            <div id="visual-hint" class="hidden w-full max-w-md p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] text-center">
+              <div id="visual-dots" class="flex flex-col items-center gap-1.5 overflow-x-auto py-1" dir="ltr"></div>
+            </div>
+
+            <button type="button" id="next-question-btn" class="hidden px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-sm cursor-pointer">
+              לשאלה הבאה ←
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary Screen -->
+      <div id="summary-view" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-6 text-center space-y-5 animate-pop">
+        <div id="summary-stars" class="text-4xl tracking-widest">⭐⭐⭐</div>
+        <div class="space-y-1">
+          <h2 id="summary-title" class="text-2xl font-bold">כל הכבוד!</h2>
+          <p id="summary-subtitle" class="text-sm text-[var(--muted-foreground)]"></p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 max-w-md mx-auto">
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">נכונות</div>
+            <div id="sum-correct" class="text-xl font-bold tabular-nums mt-0.5">0/10</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">דיוק</div>
+            <div id="sum-accuracy" class="text-xl font-bold tabular-nums mt-0.5">100%</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">שיא רצף</div>
+            <div id="sum-streak" class="text-xl font-bold tabular-nums mt-0.5">0</div>
+          </div>
+        </div>
+
+        <div id="sum-mistakes-box" class="hidden max-w-md mx-auto text-right p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+          <div class="text-xs font-bold text-[var(--muted-foreground)]">תרגילים שכדאי לחזור עליהם:</div>
+          <div id="sum-mistakes-list" class="flex flex-wrap gap-2" dir="ltr"></div>
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-3 pt-2">
+          <button type="button" id="play-again-btn" class="px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-sm cursor-pointer">
+            שחק שוב 🔄
+          </button>
+          <button type="button" id="back-setup-btn" class="px-5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium text-sm cursor-pointer">
+            שינוי הגדרות
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: INTERACTIVE MULTIPLICATION TABLE -->
+    <section id="tab-table" class="hidden space-y-4 animate-pop">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold">לוח הכפל החכם</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">לחצו על כל משבצת כדי לראות הסבר ורמז, או עקבו אחרי ההתקדמות שלכם</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="toggle-table-size" class="text-xs px-3 py-1.5 rounded-lg bg-[var(--secondary)] font-medium cursor-pointer">
+              הצג עד 12×12
+            </button>
+            <button type="button" id="reset-progress-btn" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] cursor-pointer">
+              איפוס התקדמות
+            </button>
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center gap-4 text-xs text-[var(--muted-foreground)]">
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-[var(--background)] border border-[var(--border)] inline-block"></span> טרם תורגל</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded inline-block" style="background: color-mix(in srgb, var(--success) 30%, transparent); border: 1px solid var(--success);"></span> שולט היטב</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded inline-block" style="background: color-mix(in srgb, var(--error) 25%, transparent); border: 1px solid var(--error);"></span> דורש חיזוק</span>
+        </div>
+
+        <!-- Grid -->
+        <div class="overflow-x-auto pb-2" dir="ltr">
+          <div id="mult-grid" class="inline-grid gap-1 min-w-max"></div>
+        </div>
+
+        <!-- Selected Cell Inspector -->
+        <div id="cell-inspector" class="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="space-y-1 text-center sm:text-right">
+            <div id="inspector-eq" dir="ltr" class="text-2xl font-extrabold tabular-nums">6 × 7 = 42</div>
+            <div id="inspector-tip" class="text-xs text-[var(--muted-foreground)]">לחצו על משבצת בלוח כדי לחקור את התרגיל!</div>
+          </div>
+          <div id="inspector-dots" class="flex flex-col items-center gap-1 overflow-x-auto max-w-full" dir="ltr"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // --- State & Persistence ---
+    const STORAGE_KEY = 'mult_adventure_v1';
+    const defaultStats = () => ({ score: 0, bestStreak: 0, facts: {} }); // facts["a*b"] = { ok: n, err: n }
+    let stats = (() => {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultStats();
+      } catch {
+        return defaultStats();
+      }
+    })();
+
+    function saveStats() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stats)); } catch {}
+    }
+
+    let soundEnabled = true;
+    let audioCtx = null;
+    function playTone(type) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        if (type === 'ok') {
+          [523.25, 659.25].forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.08);
+            gain.gain.setValueAtTime(0.12, now + i * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.18);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 0.2);
+          });
+        } else if (type === 'err') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.linearRampToValueAtTime(160, now + 0.2);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 0.24);
+        } else if (type === 'win') {
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.09);
+            gain.gain.setValueAtTime(0.12, now + i * 0.09);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.25);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now + i * 0.09); osc.stop(now + i * 0.09 + 0.28);
+          });
+        }
+      } catch {}
+    }
+
+    // --- Config State ---
+    let config = {
+      mode: 'practice', // 'practice' | 'timed' | 'mistakes'
+      inputStyle: 'choice', // 'choice' | 'type'
+      maxFactor: 10,
+      selectedTables: new Set([2, 3, 4, 5, 6, 7, 8, 9, 10])
+    };
+
+    let game = {
+      active: false,
+      questions: [],
+      index: 0,
+      correct: 0,
+      streak: 0,
+      roundBestStreak: 0,
+      missed: [],
+      answered: false,
+      timer: null,
+      timeLeft: 60
+    };
+
+    let tableGridMax = 10;
+
+    // --- DOM Elements ---
+    const $ = id => document.getElementById(id);
+
+    function updateHeaderStats() {
+      $('global-score').textContent = stats.score;
+      $('global-streak').textContent = game.streak;
+      const weakFacts = getWeakFacts();
+      $('mistakes-count-label').textContent = weakFacts.length > 0
+        ? `יש ${weakFacts.length} תרגילים שדורשים חיזוק`
+        : 'תרגול תרגילים שדורשים חיזוק (עדיין אין!)';
+    }
+
+    function getWeakFacts() {
+      return Object.entries(stats.facts)
+        .filter(([, v]) => v.err > 0 && v.err >= v.ok)
+        .map(([k]) => k.split('*').map(Number));
+    }
+
+    // --- Setup UI ---
+    function renderTableChips() {
+      const container = $('table-chips');
+      container.innerHTML = '';
+      for (let i = 1; i <= config.maxFactor; i++) {
+        const active = config.selectedTables.has(i);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = `לוח ${i}`;
+        btn.className = `py-2 px-2 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer border ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]'
+        }`;
+        btn.onclick = () => {
+          if (config.selectedTables.has(i)) {
+            if (config.selectedTables.size > 1) config.selectedTables.delete(i);
+          } else {
+            config.selectedTables.add(i);
+          }
+          renderTableChips();
+        };
+        container.appendChild(btn);
+      }
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const isMe = b.dataset.tab === tab;
+          b.className = `tab-btn px-4 py-2 rounded-xl text-sm font-medium transition cursor-pointer ${
+            isMe
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
+              : 'bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)]'
+          }`;
+        });
+        $('tab-play').classList.toggle('hidden', tab !== 'play');
+        $('tab-table').classList.toggle('hidden', tab !== 'table');
+        if (tab === 'table') renderMultGrid();
+      });
+    });
+
+    // Mode buttons
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        config.mode = btn.dataset.mode;
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          const active = b.dataset.mode === config.mode;
+          b.className = `mode-btn text-right p-3.5 rounded-xl transition cursor-pointer ${
+            active
+              ? 'border-2 border-[var(--primary)] bg-[var(--secondary)]'
+              : 'border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]'
+          }`;
+        });
+        $('tables-picker-section').classList.toggle('hidden', config.mode === 'mistakes');
+      });
+    });
+
+    // Input style buttons
+    document.querySelectorAll('.input-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        config.inputStyle = btn.dataset.input;
+        document.querySelectorAll('.input-btn').forEach(b => {
+          const active = b.dataset.input === config.inputStyle;
+          b.className = `input-btn flex-1 py-2.5 px-3 rounded-xl text-sm font-medium cursor-pointer ${
+            active
+              ? 'border-2 border-[var(--primary)] bg-[var(--secondary)]'
+              : 'border border-[var(--border)] bg-[var(--background)]'
+          }`;
+        });
+      });
+    });
+
+    // Max factor buttons
+    document.querySelectorAll('.max-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        config.maxFactor = Number(btn.dataset.max);
+        document.querySelectorAll('.max-btn').forEach(b => {
+          const active = Number(b.dataset.max) === config.maxFactor;
+          b.className = `max-btn flex-1 py-2.5 px-3 rounded-xl text-sm font-medium cursor-pointer ${
+            active
+              ? 'border-2 border-[var(--primary)] bg-[var(--secondary)]'
+              : 'border border-[var(--border)] bg-[var(--background)]'
+          }`;
+        });
+        if (config.maxFactor === 12) {
+          config.selectedTables.add(11);
+          config.selectedTables.add(12);
+        } else {
+          config.selectedTables.delete(11);
+          config.selectedTables.delete(12);
+          if (config.selectedTables.size === 0) config.selectedTables.add(2);
+        }
+        renderTableChips();
+      });
+    });
+
+    $('select-all-tables').onclick = () => {
+      for (let i = 1; i <= config.maxFactor; i++) config.selectedTables.add(i);
+      renderTableChips();
+    };
+    $('select-hard-tables').onclick = () => {
+      config.selectedTables = new Set([6, 7, 8, 9]);
+      renderTableChips();
+    };
+    $('clear-tables').onclick = () => {
+      config.selectedTables = new Set([2]);
+      renderTableChips();
+    };
+
+    $('sound-toggle').onclick = () => {
+      soundEnabled = !soundEnabled;
+      $('sound-toggle').textContent = soundEnabled ? '🔊' : '🔇';
+    };
+
+    // --- Question Generation ---
+    function generateQuestion() {
+      if (config.mode === 'mistakes') {
+        const weak = getWeakFacts();
+        if (weak.length > 0) {
+          const [a, b] = weak[Math.floor(Math.random() * weak.length)];
+          return Math.random() < 0.5 ? { a, b, ans: a * b } : { a: b, b: a, ans: a * b };
+        }
+      }
+      const tables = Array.from(config.selectedTables);
+      const a = tables[Math.floor(Math.random() * tables.length)];
+      const b = Math.floor(Math.random() * config.maxFactor) + 1;
+      return Math.random() < 0.5 ? { a, b, ans: a * b } : { a: b, b: a, ans: a * b };
+    }
+
+    function generateChoices(a, b, ans) {
+      const set = new Set([ans]);
+      const candidates = [
+        ans + a, ans - a, ans + b, ans - b,
+        ans + 1, ans - 1, ans + 2, ans - 2,
+        ans + 10, ans - 10,
+        (a + 1) * b, Math.max(1, (a - 1) * b)
+      ].filter(v => v > 0 && v !== ans);
+
+      while (set.size < 4 && candidates.length > 0) {
+        const idx = Math.floor(Math.random() * candidates.length);
+        set.add(candidates.splice(idx, 1)[0]);
+      }
+      while (set.size < 4) {
+        const r = Math.max(1, ans + Math.floor(Math.random() * 15) - 7);
+        if (r !== ans) set.add(r);
+      }
+      return Array.from(set).sort(() => Math.random() - 0.5);
+    }
+
+    // --- Game Flow ---
+    function startGame() {
+      clearInterval(game.timer);
+      game.active = true;
+      game.index = 0;
+      game.correct = 0;
+      game.streak = 0;
+      game.roundBestStreak = 0;
+      game.missed = [];
+      game.timeLeft = 60;
+
+      const total = config.mode === 'timed' ? 999 : 10;
+      game.questions = Array.from({ length: total }, generateQuestion);
+
+      $('setup-view').classList.add('hidden');
+      $('summary-view').classList.add('hidden');
+      $('game-view').classList.remove('hidden');
+
+      $('timer-badge').classList.toggle('hidden', config.mode !== 'timed');
+      if (config.mode === 'timed') {
+        $('timer-value').textContent = game.timeLeft;
+        game.timer = setInterval(() => {
+          game.timeLeft--;
+          $('timer-value').textContent = game.timeLeft;
+          if (game.timeLeft <= 0) {
+            finishGame();
+          }
+        }, 1000);
+      }
+
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      game.answered = false;
+      const q = game.questions[game.index];
+      $('question-text').textContent = `${q.a} × ${q.b} = ?`;
+      $('round-correct').textContent = game.correct;
+      $('progress-label').textContent = config.mode === 'timed'
+        ? `שאלה #${game.index + 1}`
+        : `שאלה ${game.index + 1} מתוך ${game.questions.length}`;
+
+      $('feedback-banner').classList.add('hidden');
+      $('visual-hint').classList.add('hidden');
+      $('next-question-btn').classList.add('hidden');
+      $('hint-btn').classList.remove('hidden');
+      $('question-card').classList.remove('animate-shake', 'animate-bounce-pop');
+
+      if (document.activeElement && document.activeElement !== document.body) {
+        document.activeElement.blur();
+      }
+
+      if (config.inputStyle === 'choice') {
+        $('choices-container').classList.remove('hidden');
+        $('choices-container').classList.add('no-hover');
+        $('choices-container').addEventListener('pointermove', () => {
+          $('choices-container').classList.remove('no-hover');
+        }, { once: true });
+        $('type-container').classList.add('hidden');
+        const choices = generateChoices(q.a, q.b, q.ans);
+        const container = $('choices-container');
+        container.innerHTML = '';
+        choices.forEach(val => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = val;
+          btn.dir = 'ltr';
+          btn.className = 'choice-btn py-4 px-4 rounded-xl text-2xl font-bold tabular-nums bg-[var(--background)] border-2 border-[var(--border)] focus:outline-none transition cursor-pointer';
+          btn.onclick = () => handleAnswer(val, btn);
+          container.appendChild(btn);
+        });
+      } else {
+        $('choices-container').classList.add('hidden');
+        $('type-container').classList.remove('hidden');
+        $('type-input').value = '';
+        $('type-input').disabled = false;
+        setTimeout(() => $('type-input').focus(), 50);
+      }
+    }
+
+    function renderDots(container, a, b) {
+      container.innerHTML = '';
+      const rows = Math.min(a, 12);
+      const cols = Math.min(b, 12);
+      for (let r = 0; r < rows; r++) {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'flex gap-1.5 justify-center';
+        for (let c = 0; c < cols; c++) {
+          const dot = document.createElement('span');
+          dot.className = 'w-3 h-3 rounded-full bg-[var(--primary)] inline-block';
+          rowDiv.appendChild(dot);
+        }
+        container.appendChild(rowDiv);
+      }
+    }
+
+    function showVisualHint(q) {
+      $('visual-hint').classList.remove('hidden');
+      renderDots($('visual-dots'), q.a, q.b);
+    }
+
+    function handleAnswer(userVal, clickedBtn = null) {
+      if (game.answered || !game.active) return;
+      game.answered = true;
+      const q = game.questions[game.index];
+      const isCorrect = Number(userVal) === q.ans;
+
+      // Record per-fact stats (canonical key min*max)
+      const key = `${Math.min(q.a, q.b)}*${Math.max(q.a, q.b)}`;
+      if (!stats.facts[key]) stats.facts[key] = { ok: 0, err: 0 };
+
+      const banner = $('feedback-banner');
+      banner.classList.remove('hidden');
+
+      if (isCorrect) {
+        game.correct++;
+        game.streak++;
+        if (game.streak > game.roundBestStreak) game.roundBestStreak = game.streak;
+        stats.score += 10 + Math.min(game.streak * 2, 20);
+        stats.facts[key].ok++;
+        playTone('ok');
+
+        banner.textContent = game.streak >= 3 ? `מעולה! רצף של ${game.streak} תשובות! 🔥` : 'תשובה נכונה! 🎉';
+        banner.style.background = 'color-mix(in srgb, var(--success) 18%, transparent)';
+        banner.style.color = 'var(--success)';
+        banner.style.border = '1px solid var(--success)';
+        $('question-card').classList.add('animate-bounce-pop');
+
+        if (clickedBtn) {
+          clickedBtn.style.background = 'color-mix(in srgb, var(--success) 20%, transparent)';
+          clickedBtn.style.borderColor = 'var(--success)';
+        }
+      } else {
+        game.streak = 0;
+        stats.facts[key].err++;
+        game.missed.push(q);
+        playTone('err');
+
+        banner.innerHTML = `כמעט! התשובה הנכונה היא <span dir="ltr" class="font-bold">${q.a} × ${q.b} = ${q.ans}</span>`;
+        banner.style.background = 'color-mix(in srgb, var(--error) 16%, transparent)';
+        banner.style.color = 'var(--error)';
+        banner.style.border = '1px solid var(--error)';
+        $('question-card').classList.add('animate-shake');
+
+        if (clickedBtn) {
+          clickedBtn.style.background = 'color-mix(in srgb, var(--error) 20%, transparent)';
+          clickedBtn.style.borderColor = 'var(--error)';
+        }
+        // Highlight correct button if multiple choice
+        document.querySelectorAll('.choice-btn').forEach(b => {
+          if (Number(b.textContent) === q.ans) {
+            b.style.background = 'color-mix(in srgb, var(--success) 20%, transparent)';
+            b.style.borderColor = 'var(--success)';
+          }
+        });
+        if (config.mode !== 'timed') {
+          showVisualHint(q);
+        }
+      }
+
+      if (config.inputStyle === 'type') {
+        $('type-input').disabled = true;
+      }
+
+      saveStats();
+      updateHeaderStats();
+
+      if (config.mode === 'timed') {
+        setTimeout(() => {
+          if (game.active) nextQuestion();
+        }, isCorrect ? 420 : 950);
+      } else {
+        if (isCorrect) {
+          setTimeout(() => {
+            if (game.active) nextQuestion();
+          }, 750);
+        } else {
+          $('next-question-btn').classList.remove('hidden');
+        }
+      }
+    }
+
+    function nextQuestion() {
+      game.index++;
+      if (game.index >= game.questions.length) {
+        finishGame();
+      } else {
+        renderQuestion();
+      }
+    }
+
+    function finishGame() {
+      clearInterval(game.timer);
+      game.active = false;
+      $('game-view').classList.add('hidden');
+      $('summary-view').classList.remove('hidden');
+
+      const totalAnswered = config.mode === 'timed' ? Math.max(1, game.index) : game.questions.length;
+      const acc = Math.round((game.correct / totalAnswered) * 100);
+
+      let stars = '⭐';
+      let title = 'התחלה טובה!';
+      if (acc >= 90 && game.correct >= 5) { stars = '⭐⭐⭐'; title = 'אלופי לוח הכפל!'; playTone('win'); }
+      else if (acc >= 70 && game.correct >= 3) { stars = '⭐⭐'; title = 'עבודה נהדרת!'; playTone('win'); }
+
+      $('summary-stars').textContent = stars;
+      $('summary-title').textContent = title;
+      $('summary-subtitle').textContent = config.mode === 'timed'
+        ? `פתרתם ${game.correct} תרגילים נכונים ב-60 שניות!`
+        : `סיימתם סבב של ${game.questions.length} שאלות.`;
+
+      $('sum-correct').textContent = config.mode === 'timed' ? game.correct : `${game.correct}/${game.questions.length}`;
+      $('sum-accuracy').textContent = `${acc}%`;
+      $('sum-streak').textContent = game.roundBestStreak;
+
+      const missedBox = $('sum-mistakes-box');
+      const missedList = $('sum-mistakes-list');
+      if (game.missed.length > 0) {
+        missedBox.classList.remove('hidden');
+        missedList.innerHTML = '';
+        const seen = new Set();
+        game.missed.forEach(m => {
+          const txt = `${m.a} × ${m.b} = ${m.ans}`;
+          if (seen.has(txt)) return;
+          seen.add(txt);
+          const chip = document.createElement('span');
+          chip.className = 'px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold tabular-nums';
+          chip.textContent = txt;
+          missedList.appendChild(chip);
+        });
+      } else {
+        missedBox.classList.add('hidden');
+      }
+    }
+
+    $('start-game-btn').onclick = startGame;
+    $('play-again-btn').onclick = startGame;
+    $('back-setup-btn').onclick = () => {
+      $('summary-view').classList.add('hidden');
+      $('setup-view').classList.remove('hidden');
+    };
+    $('quit-game-btn').onclick = () => {
+      clearInterval(game.timer);
+      game.active = false;
+      $('game-view').classList.add('hidden');
+      $('setup-view').classList.remove('hidden');
+    };
+    $('hint-btn').onclick = () => {
+      showVisualHint(game.questions[game.index]);
+      $('hint-btn').classList.add('hidden');
+    };
+    $('next-question-btn').onclick = nextQuestion;
+    $('type-container').onsubmit = e => {
+      e.preventDefault();
+      const val = $('type-input').value.trim();
+      if (val !== '') handleAnswer(val);
+    };
+
+    // --- Interactive Multiplication Table ---
+    function getFactTip(a, b) {
+      if (a === 1 || b === 1) return 'כפל ב-1 תמיד משאיר את המספר כמו שהוא.';
+      if (a === 10 || b === 10) return 'כפל ב-10: פשוט מוסיפים 0 בסוף המספר!';
+      if (a === 5 || b === 5) return 'כפל ב-5: התוצאה תמיד מסתיימת ב-0 או ב-5.';
+      if (a === 9 || b === 9) return 'טריק ל-9: סכום הספרות של התוצאה (עד 9×10) הוא תמיד 9!';
+      if (a === 2 || b === 2) return 'כפל ב-2 זה פשוט לחבר את המספר לעצמו.';
+      if (a === b) return `מספר ריבועי! (${a} כפול עצמו)`;
+      return `אפשר לחשוב על זה כחיבור חוזר: לחבר ${b} לעצמו ${a} פעמים.`;
+    }
+
+    function inspectCell(a, b) {
+      $('inspector-eq').textContent = `${a} × ${b} = ${a * b}`;
+      $('inspector-tip').textContent = getFactTip(a, b);
+      renderDots($('inspector-dots'), a, b);
+    }
+
+    function renderMultGrid() {
+      const grid = $('mult-grid');
+      grid.innerHTML = '';
+      grid.style.gridTemplateColumns = `repeat(${tableGridMax + 1}, minmax(2.25rem, 1fr))`;
+
+      for (let r = 0; r <= tableGridMax; r++) {
+        for (let c = 0; c <= tableGridMax; c++) {
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          if (r === 0 && c === 0) {
+            cell.textContent = '×';
+            cell.className = 'h-9 rounded-lg bg-[var(--secondary)] font-bold text-xs flex items-center justify-center';
+            cell.disabled = true;
+          } else if (r === 0 || c === 0) {
+            cell.textContent = r === 0 ? c : r;
+            cell.className = 'h-9 rounded-lg bg-[var(--secondary)] text-[var(--foreground)] font-bold text-xs tabular-nums flex items-center justify-center';
+            cell.disabled = true;
+          } else {
+            cell.textContent = r * c;
+            const key = `${Math.min(r, c)}*${Math.max(r, c)}`;
+            const rec = stats.facts[key];
+            let style = '';
+            let border = 'border-[var(--border)] bg-[var(--background)]';
+            if (rec) {
+              if (rec.err > 0 && rec.err >= rec.ok) {
+                style = 'background: color-mix(in srgb, var(--error) 22%, transparent); border-color: var(--error);';
+              } else if (rec.ok > 0) {
+                style = 'background: color-mix(in srgb, var(--success) 22%, transparent); border-color: var(--success);';
+              }
+            }
+            cell.className = `h-9 rounded-lg border text-xs font-semibold tabular-nums hover:scale-105 transition cursor-pointer flex items-center justify-center ${border}`;
+            if (style) cell.setAttribute('style', style);
+            cell.onclick = () => inspectCell(r, c);
+          }
+          grid.appendChild(cell);
+        }
+      }
+    }
+
+    $('toggle-table-size').onclick = () => {
+      tableGridMax = tableGridMax === 10 ? 12 : 10;
+      $('toggle-table-size').textContent = tableGridMax === 10 ? 'הצג עד 12×12' : 'הצג עד 10×10';
+      renderMultGrid();
+    };
+
+    $('reset-progress-btn').onclick = () => {
+      stats = defaultStats();
+      saveStats();
+      updateHeaderStats();
+      renderMultGrid();
+    };
+
+    // Init
+    renderTableChips();
+    updateHeaderStats();
+    inspectCell(6, 7);
+  </script>
+</body>
+</html>
